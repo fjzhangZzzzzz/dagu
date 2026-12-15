@@ -234,15 +234,7 @@ func defaultFunctions(cfg *funcsConfig) template.FuncMap {
 		"permissionsRunDags":   func() string { return boolStr(cfg.Permissions[config.PermissionRunDAGs]) },
 
 		// Feature toggle functions
-		"oidcEnabled": func() string {
-			if !cfg.OIDCEnabled {
-				return "false"
-			}
-			if cfg.LicenseChecker != nil && !cfg.LicenseChecker.IsFeatureEnabled(license.FeatureSSO) {
-				return "false"
-			}
-			return "true"
-		},
+		"oidcEnabled": func() string { return boolStr(cfg.OIDCEnabled) },
 		"proxyEnabled": func() string {
 			if !cfg.ProxyEnabled {
 				return "false"

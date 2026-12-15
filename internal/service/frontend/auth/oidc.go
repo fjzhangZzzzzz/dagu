@@ -20,7 +20,6 @@ import (
 	"github.com/dagucloud/dagu/v2/internal/cmn/logger"
 	"github.com/dagucloud/dagu/v2/internal/cmn/logger/tag"
 	"github.com/dagucloud/dagu/v2/internal/cmn/stringutil"
-	"github.com/dagucloud/dagu/v2/internal/license"
 	authservice "github.com/dagucloud/dagu/v2/internal/service/auth"
 	"github.com/dagucloud/dagu/v2/internal/service/oidcprovision"
 	"golang.org/x/oauth2"
@@ -39,6 +38,7 @@ const (
 const (
 	cookieState       = "state"
 	cookieNonce       = "nonce"
+	cookieVerifier    = "dagu_oidc_verifier"
 	cookieOriginalURL = "originalURL"
 )
 
@@ -178,17 +178,17 @@ func clearCookie(w http.ResponseWriter, r *http.Request, name string) {
 func clearOIDCStateCookies(w http.ResponseWriter, r *http.Request) {
 	clearCookie(w, r, cookieState)
 	clearCookie(w, r, cookieNonce)
+	clearCookie(w, r, cookieVerifier)
 	clearCookie(w, r, cookieOriginalURL)
 }
 
 // BuiltinOIDCConfig holds configuration for OIDC under builtin auth mode.
 type BuiltinOIDCConfig struct {
-	Provider       *oidc.Provider
-	Verifier       *oidc.IDTokenVerifier
-	OAuth2Config   *oauth2.Config
-	Provision      *oidcprovision.Service
-	AuthService    *authservice.Service
-	LicenseChecker license.Checker
+	Provider     *oidc.Provider
+	Verifier     *oidc.IDTokenVerifier
+	OAuth2Config *oauth2.Config
+	Provision    *oidcprovision.Service
+	AuthService  *authservice.Service
 	// InitialSetupComplete reports whether builtin administrator bootstrap has completed.
 	InitialSetupComplete func(context.Context) (bool, error)
 	LoginBasePath        string // Base path for login page redirect
@@ -239,19 +239,16 @@ func BuiltinOIDCLoginHandler(cfg *BuiltinOIDCConfig) http.HandlerFunc {
 			return
 		}
 
-		if cfg.LicenseChecker != nil && !cfg.LicenseChecker.IsFeatureEnabled(license.FeatureSSO) {
-			redirectWithError(w, r, cfg.LoginBasePath, "SSO requires an active Dagu license")
-			return
-		}
-
 		state := stringutil.RandomString(16)
 		nonce := stringutil.RandomString(16)
+		verifier := oauth2.GenerateVerifier()
 
 		setCookie(w, r, cookieState, state, stateCookieExpiry)
 		setCookie(w, r, cookieNonce, nonce, stateCookieExpiry)
+		setCookie(w, r, cookieVerifier, verifier, stateCookieExpiry)
 		setCookie(w, r, cookieOriginalURL, cfg.LoginBasePath, stateCookieExpiry)
 
-		http.Redirect(w, r, cfg.OAuth2Config.AuthCodeURL(state, oidc.Nonce(nonce)), http.StatusFound)
+		http.Redirect(w, r, cfg.OAuth2Config.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), http.StatusFound)
 	}
 }
 
@@ -262,11 +259,6 @@ func BuiltinOIDCCallbackHandler(cfg *BuiltinOIDCConfig) http.HandlerFunc {
 		ctx := r.Context()
 
 		if !allowOIDCAfterInitialSetup(w, r, cfg) {
-			return
-		}
-
-		if cfg.LicenseChecker != nil && !cfg.LicenseChecker.IsFeatureEnabled(license.FeatureSSO) {
-			redirectWithError(w, r, cfg.LoginBasePath, "SSO requires an active Dagu license")
 			return
 		}
 
@@ -291,8 +283,12 @@ func BuiltinOIDCCallbackHandler(cfg *BuiltinOIDCConfig) http.HandlerFunc {
 			return
 		}
 
-		// Exchange code for token
-		oauth2Token, err := cfg.OAuth2Config.Exchange(ctx, r.URL.Query().Get("code"))
+		verifier, err := r.Cookie(cookieVerifier)
+		if err != nil || verifier.Value == "" {
+			redirectWithError(w, r, cfg.LoginBasePath, "Authentication failed: PKCE verifier not found")
+			return
+		}
+		oauth2Token, err := cfg.OAuth2Config.Exchange(ctx, r.URL.Query().Get("code"), oauth2.VerifierOption(verifier.Value))
 		if err != nil {
 			logger.Error(ctx, "OIDC token exchange failed", tag.Error(err))
 			redirectWithError(w, r, cfg.LoginBasePath, "Authentication failed: could not exchange token")

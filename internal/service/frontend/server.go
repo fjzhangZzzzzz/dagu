@@ -736,17 +736,11 @@ func NewServer(setup ServerConfig, opts ...ServerOption) (*Server, error) {
 		licenseChecker = srv.licenseManager.Checker()
 		srv.funcsConfig.LicenseChecker = licenseChecker
 		srv.funcsConfig.LicenseManager = srv.licenseManager
-		if srv.builtinOIDCCfg != nil {
-			srv.builtinOIDCCfg.LicenseChecker = licenseChecker
-		}
 		if srv.trustedProxyCfg != nil {
 			srv.trustedProxyCfg.LicenseChecker = licenseChecker
 		}
 	}
 
-	if srv.licenseManager != nil && srv.builtinOIDCCfg != nil && !srv.licenseManager.Checker().IsFeatureEnabled(license.FeatureSSO) {
-		logger.Warn(ctx, "SSO (OIDC) is configured but currently unavailable because the active license does not enable it")
-	}
 	if srv.licenseManager != nil && srv.trustedProxyCfg != nil && srv.trustedProxyCfg.Enabled && !srv.licenseManager.Checker().IsFeatureEnabled(license.FeatureSSO) {
 		logger.Warn(ctx, "Proxy authentication is configured but currently unavailable because the active license does not enable it")
 	}

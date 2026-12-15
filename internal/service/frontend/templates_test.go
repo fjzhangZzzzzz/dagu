@@ -111,6 +111,23 @@ func TestDefaultFunctionsExposeInitialWorkspacesJSON(t *testing.T) {
 	assert.True(t, workspaces[0].UpdatedAt.Equal(updatedAt))
 }
 
+func TestCommunityLoginOptions(t *testing.T) {
+	t.Parallel()
+
+	cfg := &funcsConfig{
+		LicenseChecker: &license.State{},
+		ProxyEnabled:   true,
+	}
+	assert.Contains(t, renderBaseTemplate(t, cfg), `oidcEnabled: "false" === "true"`)
+
+	cfg.OIDCEnabled = true
+	output := renderBaseTemplate(t, cfg)
+	assert.Contains(t, output, `oidcEnabled: "true" === "true"`)
+	assert.Contains(t, output, `proxyEnabled: "false" === "true"`)
+	assert.Contains(t, output, `community: "true" === "true"`)
+	assert.Contains(t, output, `valid: "false" === "true"`)
+}
+
 func TestDefaultFunctionsExposeLicensedTrustedProxyLogin(t *testing.T) {
 	t.Parallel()
 
