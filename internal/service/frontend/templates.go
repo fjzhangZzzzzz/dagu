@@ -157,6 +157,7 @@ type funcsConfig struct {
 	Paths                 config.PathsConfig
 	AuthMode              config.AuthMode
 	OIDCEnabled           bool
+	OIDCOrigin            string
 	OIDCButtonLabel       string
 	ProxyEnabled          bool
 	ProxyButtonLabel      string
@@ -234,6 +235,7 @@ func defaultFunctions(cfg *funcsConfig) template.FuncMap {
 		"permissionsRunDags":   func() string { return boolStr(cfg.Permissions[config.PermissionRunDAGs]) },
 
 		// Feature toggle functions
+		"oidcOrigin":  func() string { return cfg.OIDCOrigin },
 		"oidcEnabled": func() string { return boolStr(cfg.OIDCEnabled) },
 		"proxyEnabled": func() string {
 			if !cfg.ProxyEnabled {

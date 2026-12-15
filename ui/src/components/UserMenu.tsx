@@ -40,7 +40,7 @@ export function UserMenu({ isCollapsed = false }: UserMenuProps) {
 
   const handleLogout = () => {
     logout();
-    navigate('/login');
+    navigate('/login?logged-out=1', { replace: true });
   };
 
   return (

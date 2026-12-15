@@ -692,6 +692,7 @@ func NewServer(setup ServerConfig, opts ...ServerOption) (*Server, error) {
 			Paths:                 cfg.Paths,
 			AuthMode:              cfg.Server.Auth.Mode,
 			OIDCEnabled:           oidcEnabled,
+			OIDCOrigin:            oidcOrigin(cfg.Server.PublicURL),
 			OIDCButtonLabel:       oidcButtonLabel,
 			ProxyEnabled:          cfg.Server.Auth.Proxy.Enabled,
 			ProxyButtonLabel:      cfg.Server.Auth.Proxy.ButtonLabel,
@@ -969,6 +970,12 @@ func (srv *Server) Serve(ctx context.Context) error {
 	ipAccessPolicy, err := newIPAccessPolicy(srv.config.Server.IPAccess)
 	if err != nil {
 		return fmt.Errorf("configure IP access: %w", err)
+	}
+	if local := os.Getenv("DAGU_HOMELAB_LOCAL_PEER"); local != "" {
+		if net.ParseIP(local) == nil || srv.funcsConfig.BasePath != "" || apiV1BasePath != "/api/v1" || srv.authService == nil {
+			return fmt.Errorf("OIDC-only ingress requires a local peer IP, builtin auth and default routes")
+		}
+		r.Use(oidcIngress(local, srv.funcsConfig.OIDCEnabled, srv.validOIDCSession))
 	}
 	r.Use(auth.PreserveRawRemoteAddr)
 	r.Use(middleware.Compress(5))

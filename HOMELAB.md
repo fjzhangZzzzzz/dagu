@@ -4,7 +4,9 @@
 
 ## 接入目标与评审
 
-日常用户从登录页选择 Pocket ID 后复用浏览器的身份会话，无需输入 Dagu 密码。身份平台限制应用允许组，Dagu 在每次登录时重新核对组并分配角色。OIDC 用户以 issuer 和 sub 标识，不与同名本地用户合并。保留内置登录、服务账号和可信代理原有行为。此版本不提供自动跳转、跨应用统一退出或已签发会话的即时撤销。
+设置服务进程环境变量 `DAGU_HOMELAB_LOCAL_PEER` 为本机维护连接的准确源 IP，使用默认路由、HTTPS public_url、builtin 和原生 OIDC。公网同源页面自动进入 OIDC 并在同一标签页返回原路径。退出、错误或一分钟内重复发起时停留在手动重试页面。禁用浏览器会话存储时也需手动登录。此版本不提供跨应用统一退出或即时撤销。
+
+连接来源以 TCP 对端为准。仅指定 IP 保留上游内置登录和机器 API。其他来源的 API 需要本实例签发、签发时间在八小时内且用户属于当前 OIDC issuer 的会话。没有配置 OIDC 时拒绝外部请求。网关必须使用独立地址，禁止与维护通道共用源地址或对外转发维护通道。未设置该变量时保留原登录选择。身份平台和应用都应限制准入并严格映射角色。
 
 变更按以下顺序验收，每一步失败时保留原生产入口。
 
@@ -48,7 +50,7 @@ auth:
 
 在 Fork 禁用继承的自动发布和无关工作流，检查 Actions 免费额度和存储。额度不足时停止。手动运行 [Homelab Linux amd64 candidate](.github/workflows/homelab-candidate.yml)，选择已评审的分支，在运行详情核对提交。该工作流没有发布、部署权限，候选仅保留三天。
 
-下载并解开 Actions 工件，运行 `sha256sum -c SHA256SUMS`，与运行日志中的摘要逐项比对。核对 `BUILD.txt` 中两份提交、Go 模块和工具版本。长期保留时将二进制包、源码包、构建记录和摘要一起存入不可变发行，标签形如 `v2.27.0-homelab.1`。基础设施仓库单独评审和锁定发行来源与摘要。
+下载并解开 Actions 工件，运行 `sha256sum -c SHA256SUMS`，与运行日志中的摘要逐项比对。核对 `BUILD.txt` 中两份提交、Go 模块和工具版本。长期保留时将二进制包、源码包、构建记录和摘要一起存入不可变发行，标签形如 `v2.27.0-homelab.2`。基础设施仓库单独评审和锁定发行来源与摘要。
 
 ## 本地复现
 
@@ -56,7 +58,7 @@ auth:
 
 ```bash
 set -euo pipefail
-version=2.27.0-homelab.1
+version=2.27.0-homelab.2
 pnpm --dir ui install --frozen-lockfile
 NODE_OPTIONS=--max-old-space-size=8192 pnpm --dir ui build
 test -s ui/dist/bundle.js

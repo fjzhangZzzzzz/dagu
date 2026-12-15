@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
-      VERSION: 2.27.0-homelab.1
+      VERSION: 2.27.0-homelab.2
       UPSTREAM: a19e30d4f9a109eef115273f5a96a5cbb1da0420
       GOTOOLCHAIN: local
     steps:
@@ -37,6 +37,7 @@ jobs:
       - name: Build UI and test authentication
         run: |
           pnpm --dir ui install --frozen-lockfile
+          pnpm --dir ui exec vitest run src/lib/__tests__/oidcRedirect.test.ts
           NODE_OPTIONS=--max-old-space-size=8192 pnpm --dir ui build
           test -s ui/dist/bundle.js
           cp ui/dist/* internal/service/frontend/assets/

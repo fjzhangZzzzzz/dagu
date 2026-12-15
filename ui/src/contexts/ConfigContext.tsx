@@ -58,6 +58,7 @@ export type Config = {
   initialWorkspaces: WorkspaceResponse[];
   authMode: AuthMode;
   setupRequired: boolean;
+  oidcOnly?: boolean;
   oidcEnabled: boolean;
   oidcButtonLabel: string;
   proxyEnabled: boolean;
